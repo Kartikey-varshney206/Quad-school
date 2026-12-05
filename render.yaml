@@ -3,14 +3,17 @@ services:
     name: fraudshield-ai-backend
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
-    plan: starter
+    plan: free
+    healthCheckPath: /api/health
     envVars:
       - key: APP_ENV
         value: production
       - key: MODEL_DEVICE
-        value: auto
+        value: cpu
       - key: OCR_ENGINE
         value: auto
+      - key: BACKEND_CORS_ORIGINS
+        sync: false
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_ANON_KEY
@@ -18,8 +21,18 @@ services:
       - key: NVIDIA_API_KEY
         sync: false
       - key: NVIDIA_LLM_MODEL
-        value: meta/llama-3.1-70b-instruct
+        value: nvidia/nemotron-3.5-super-vl-120b-a12b
       - key: ELEVENLABS_API_KEY
         sync: false
       - key: ELEVENLABS_AGENT_ID
+        sync: false
+      - key: ELEVENLABS_PHONE_NUMBER_ID
+        sync: false
+      - key: DEFAULT_REGISTERED_PHONE
+        sync: false
+      - key: ELEVENLABS_SHARE_URL
+        sync: false
+      - key: GOOGLE_SAFE_BROWSING_API_KEY
+        sync: false
+      - key: VIRUSTOTAL_API_KEY
         sync: false

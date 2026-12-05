@@ -29,6 +29,15 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    @app.get("/", tags=["System"])
+    async def root() -> dict:
+        return {
+            "service": "FraudShield AI Backend",
+            "status": "running",
+            "health": "/api/health",
+            "docs": "/docs",
+        }
+
     @app.get("/api/health", tags=["System"])
     async def healthcheck() -> dict:
         return {

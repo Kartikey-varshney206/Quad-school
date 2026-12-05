@@ -14,6 +14,7 @@ from backend.core.security import AuthenticatedUser, get_current_user
 from backend.main import app
 from backend.schemas.common import AnalysisStatus, SignalQuality
 from backend.services.hookguard.bioshield.rppg import analyze_bioshield_rppg
+from backend.services.hookguard.video.deepfake_detector import video_deepfake_detector
 from backend.services.hookguard.video.preprocess import ExtractedVideoData
 
 
@@ -148,3 +149,21 @@ def test_video_endpoint_handles_valid_mp4(authed_client: TestClient):
     live_body = live_resp.json()
     assert live_body["status"] == "inconclusive"
     assert live_body["signal_quality"] == "insufficient"
+
+
+def test_video_deepfake_classifier_loads_and_infers():
+    assert video_deepfake_detector._ensure_loaded() is True
+    face_crop = np.full((224, 224, 3), 135, dtype=np.uint8)
+    vd = ExtractedVideoData(
+        fps=25.0,
+        total_frames=30,
+        duration_seconds=1.2,
+        classifier_frames=[(0, 0.0, face_crop), (15, 0.6, face_crop)],
+        tracked_face_frames=30,
+        total_rppg_frames=30,
+    )
+    res = video_deepfake_detector.infer(vd)
+    assert res.status in {AnalysisStatus.COMPLETED, AnalysisStatus.INCONCLUSIVE}
+    assert res.frames_evaluated == 2
+    assert res.mean_fake_score is not None
+    assert 0.0 <= res.mean_fake_score <= 1.0

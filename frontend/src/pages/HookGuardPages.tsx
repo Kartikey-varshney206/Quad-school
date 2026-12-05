@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Activity, Camera, CameraOff, FileAudio, FileVideo, Loader2, Shield } from "lucide-react";
+import { Activity, Camera, CameraOff, FileAudio, FileVideo, Loader2, Mic, Square, Shield } from "lucide-react";
 import { api } from "../lib/api";
 import { FindingsReport } from "../components/FindingsReport";
 import { RiskBadge } from "../components/RiskBadge";
@@ -267,16 +267,26 @@ function VoiceDeepfakePanel({ onAnalysisComplete }: { onAnalysisComplete?: () =>
   const [file, setFile] = useState<File | null>(null);
   const [claimedRole, setClaimedRole] = useState("");
   const [loading, setLoading] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(6);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const timerRef = useRef<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [res, setRes] = useState<HookAudioAnalysisResponse | null>(null);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!file) return;
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) window.clearInterval(timerRef.current);
+      micStreamRef.current?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  async function runAudioFileAnalysis(audioFile: File) {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.analyzeHookAudio(file, claimedRole);
+      const data = await api.analyzeHookAudio(audioFile, claimedRole);
       setRes(data);
       onAnalysisComplete?.();
     } catch (err) {
@@ -286,15 +296,115 @@ function VoiceDeepfakePanel({ onAnalysisComplete }: { onAnalysisComplete?: () =>
     }
   }
 
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!file) return;
+    await runAudioFileAnalysis(file);
+  }
+
+  function stopMicCaptureEarly() {
+    if (timerRef.current) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+      recorderRef.current.stop();
+    }
+  }
+
+  async function startLiveMicCallCheck() {
+    setError(null);
+    setRes(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micStreamRef.current = stream;
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : "audio/webm";
+      const recorder = new MediaRecorder(stream, { mimeType });
+      recorderRef.current = recorder;
+      const chunks: BlobPart[] = [];
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunks.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        setRecording(false);
+        stream.getTracks().forEach((t) => t.stop());
+        micStreamRef.current = null;
+        if (timerRef.current) {
+          window.clearInterval(timerRef.current);
+          timerRef.current = null;
+        }
+        const blob = new Blob(chunks, { type: mimeType });
+        const micFile = new File([blob], "live_call_mic.webm", { type: mimeType });
+        await runAudioFileAnalysis(micFile);
+      };
+
+      setRecording(true);
+      setSecondsLeft(6);
+      recorder.start();
+
+      let remaining = 6;
+      timerRef.current = window.setInterval(() => {
+        remaining -= 1;
+        setSecondsLeft(Math.max(0, remaining));
+        if (remaining <= 0) {
+          stopMicCaptureEarly();
+        }
+      }, 1000);
+    } catch (err) {
+      setRecording(false);
+      setError(err instanceof Error ? err.message : "Microphone access was denied.");
+    }
+  }
+
   return (
     <div className="space-y-6">
+      {/* Live Post-Call / Speakerphone Mic Check */}
+      <div className="rounded-xl border border-blue-500/30 bg-gradient-to-br from-[#0B1326] to-[#11172E] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-semibold text-blue-300">
+              <Mic className="h-4 w-4" /> Quick Call Voice Check (6-Second Laptop Mic Analysis)
+            </h2>
+            <p className="mt-1 text-xs text-slate-400">
+              Just finished or put a suspicious call on speaker? Click below to record 5–7 seconds from your microphone,
+              run AASIST voice deepfake detection + speech transcription + threat/scam intent, and get an instant Scam
+              Risk Indicator %.
+            </p>
+          </div>
+          {!recording ? (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={startLiveMicCallCheck}
+              className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
+            >
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
+              <span>{loading ? "Analyzing Call Audio..." : "Analyze Call via Mic (6s)"}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={stopMicCaptureEarly}
+              className="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-500"
+            >
+              <Square className="h-4 w-4" />
+              <span>Listening ({secondsLeft}s) — Stop & Analyze</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Upload Existing Call / Audio File */}
       <form onSubmit={handleSubmit} className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-4">
         <div className="flex items-center gap-2 text-sm font-semibold text-cyan-300">
-          <FileAudio className="h-4 w-4" /> Voice Deepfake Detection (AASIST + STT + HookGuard)
+          <FileAudio className="h-4 w-4" /> Or Upload Call Recording (.wav, .mp3, .ogg, .opus, .m4a)
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs text-slate-400">Upload Audio (.wav, .mp3, .ogg, .opus, .m4a)</label>
+            <label className="block text-xs text-slate-400">Choose Audio File</label>
             <input
               type="file"
               accept=".wav,.mp3,.ogg,.opus,.m4a,.flac,.webm,.aac"
@@ -316,39 +426,49 @@ function VoiceDeepfakePanel({ onAnalysisComplete }: { onAnalysisComplete?: () =>
         </div>
         <button
           type="submit"
-          disabled={loading || !file}
-          className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+          disabled={loading || recording || !file}
+          className="inline-flex items-center gap-2 rounded-lg border border-cyan-500/40 bg-cyan-600/20 px-5 py-2.5 text-sm font-semibold text-cyan-200 hover:bg-cyan-600/30 disabled:opacity-50"
         >
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-          <span>{loading ? "Running AASIST & Transcription..." : "Analyze Voice Recording"}</span>
+          <span>{loading ? "Running AASIST & Transcription..." : "Analyze Uploaded Audio"}</span>
         </button>
         {error && <p className="rounded-lg bg-rose-500/15 p-3 text-xs text-rose-300">{error}</p>}
       </form>
 
       {res && (
         <div className="space-y-5">
+          {/* Clear Scam Percentage + Synthetic Voice Summary */}
           <div className="rounded-xl border border-cyan-500/30 bg-[#0B1120] p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-semibold text-white">AASIST Anti-Spoofing Output ({res.voice_deepfake.status})</h3>
+              <div>
+                <p className="text-xs uppercase tracking-wider text-cyan-400">Voice &amp; Conversation Assessment</p>
+                <h3 className="text-lg font-bold text-white">
+                  Scam Risk Indicator:{" "}
+                  {res.risk_summary.overall_risk !== null ? `${res.risk_summary.overall_risk}%` : "N/A"} (
+                  {res.risk_summary.risk_band.toUpperCase()})
+                </h3>
+              </div>
               <RiskBadge band={res.risk_summary.risk_band} score={res.risk_summary.overall_risk} />
             </div>
             <p className="text-sm text-slate-300">{res.voice_deepfake.assessment}</p>
             <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
               <div className="rounded bg-[#060913] p-2.5">
-                <div className="text-slate-400">Uncalibrated Spoof</div>
+                <div className="text-slate-400">Scam Intent Risk</div>
+                <div className="mt-1 font-mono text-rose-300">
+                  {res.risk_summary.scam_intent_risk !== null ? `${res.risk_summary.scam_intent_risk}%` : "N/A"}
+                </div>
+              </div>
+              <div className="rounded bg-[#060913] p-2.5">
+                <div className="text-slate-400">AASIST Synthetic Score</div>
                 <div className="mt-1 font-mono text-cyan-300">
                   {res.voice_deepfake.uncalibrated_spoof_score !== null
-                    ? res.voice_deepfake.uncalibrated_spoof_score.toFixed(4)
+                    ? `${(res.voice_deepfake.uncalibrated_spoof_score * 100).toFixed(1)}% (uncalibrated)`
                     : "N/A"}
                 </div>
               </div>
               <div className="rounded bg-[#060913] p-2.5">
                 <div className="text-slate-400">Duration</div>
                 <div className="mt-1 font-mono text-white">{res.audio_quality.duration_seconds}s</div>
-              </div>
-              <div className="rounded bg-[#060913] p-2.5">
-                <div className="text-slate-400">Signal Quality</div>
-                <div className="mt-1 font-mono text-white">{res.audio_quality.signal_quality}</div>
               </div>
               <div className="rounded bg-[#060913] p-2.5">
                 <div className="text-slate-400">STT Status</div>
@@ -533,8 +653,18 @@ function LiveBioShieldPanel() {
     try {
       const constraints: MediaStreamConstraints = {
         video: selectedDeviceId
-          ? { deviceId: { exact: selectedDeviceId }, frameRate: { ideal: 30 } }
-          : { facingMode: "user", frameRate: { ideal: 30 } },
+          ? {
+              deviceId: { exact: selectedDeviceId },
+              width: { ideal: 480 },
+              height: { ideal: 360 },
+              frameRate: { ideal: 25 },
+            }
+          : {
+              facingMode: "user",
+              width: { ideal: 480 },
+              height: { ideal: 360 },
+              frameRate: { ideal: 25 },
+            },
         audio: false,
       };
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
@@ -550,14 +680,14 @@ function LiveBioShieldPanel() {
       setRunning(true);
 
       while (activeRef.current && streamRef.current) {
-        setPhaseLabel("Capturing 5.5s live facial pulse window...");
-        const chunk = await recordSingleWindow(stream, 5500);
+        setPhaseLabel("Capturing 4.5s live facial pulse window...");
+        const chunk = await recordSingleWindow(stream, 4500);
         if (!activeRef.current) break;
         setPhaseLabel("Analyzing forehead & cheek rPPG on FastAPI...");
         const res = await api.analyzeBioShieldLive(chunk, "live_camera.webm");
         if (!activeRef.current) break;
         setLiveResult(res);
-        setPhaseLabel("Live monitoring active (updating every ~5.5s)");
+        setPhaseLabel("Live monitoring active (updating every ~4.5s)");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not access camera or analyze live stream.");

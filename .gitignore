@@ -23,9 +23,10 @@ tmp/
 *.mp3
 *.mp4
 
-# Keep official AASIST weights (1.28 MB) & model code, ignore nested git metadata and large checkpoints
+# Keep official AASIST (1.28 MB), FaceLandmarker (3.76 MB), and EfficientNet-B0 FF++ (15.58 MB) weights
 **/.git/
 research/rppg/nfi_reference/
+research/video_deepfake/deepfake_vit/
 *.onnx
 *.bin
 *.safetensors

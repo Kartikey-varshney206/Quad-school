@@ -99,9 +99,9 @@ def analyze_bioshield_rppg(video_data: ExtractedVideoData) -> BioShieldRPPGAsses
     quality_reasons: List[str] = []
     if fps < 15.0:
         quality_reasons.append(f"Frame rate ({fps:.1f} FPS) is below 15 FPS minimum for reliable rPPG.")
-    if duration < 4.0 or tracked < 60:
-        quality_reasons.append(f"Tracked face duration ({duration:.1f}s, {tracked} frames) is too short (< 4.0s).")
-    if face_ratio < 0.70:
+    if duration < 3.5 or tracked < 50:
+        quality_reasons.append(f"Tracked face duration ({duration:.1f}s, {tracked} frames) is too short (< 3.5s).")
+    if face_ratio < 0.65:
         quality_reasons.append(f"Face tracking stability is low ({face_ratio * 100:.0f}% of frames).")
     if video_data.brightness_values:
         mean_bright = float(np.mean(video_data.brightness_values))
@@ -111,7 +111,7 @@ def analyze_bioshield_rppg(video_data: ExtractedVideoData) -> BioShieldRPPGAsses
             quality_reasons.append("Overexposed facial lighting clips RGB color channels.")
 
     rois_present = [k for k, v in video_data.roi_rgb_series.items() if len(v) >= 30]
-    if not rois_present or duration < 4.0 or fps < 15.0 or face_ratio < 0.50:
+    if not rois_present or duration < 3.5 or fps < 15.0 or face_ratio < 0.50:
         return BioShieldRPPGAssessment(
             status=AnalysisStatus.INCONCLUSIVE,
             signal_quality=SignalQuality.INSUFFICIENT,
