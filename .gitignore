@@ -1,0 +1,31 @@
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+frontend/.env
+frontend/.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.pip_tmp/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+
+# Temp media uploads & test artifacts
+tmp/
+*.wav
+*.mp3
+*.mp4
+
+# Keep official AASIST weights (1.28 MB) & model code, ignore nested git metadata and large checkpoints
+**/.git/
+research/rppg/nfi_reference/
+*.onnx
+*.bin
+*.safetensors
