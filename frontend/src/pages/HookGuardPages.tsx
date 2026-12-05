@@ -655,15 +655,15 @@ function LiveBioShieldPanel() {
         video: selectedDeviceId
           ? {
               deviceId: { exact: selectedDeviceId },
-              width: { ideal: 480 },
-              height: { ideal: 360 },
-              frameRate: { ideal: 25 },
+              width: { ideal: 320 },
+              height: { ideal: 240 },
+              frameRate: { ideal: 20 },
             }
           : {
               facingMode: "user",
-              width: { ideal: 480 },
-              height: { ideal: 360 },
-              frameRate: { ideal: 25 },
+              width: { ideal: 320 },
+              height: { ideal: 240 },
+              frameRate: { ideal: 20 },
             },
         audio: false,
       };
@@ -680,14 +680,14 @@ function LiveBioShieldPanel() {
       setRunning(true);
 
       while (activeRef.current && streamRef.current) {
-        setPhaseLabel("Capturing 4.5s live facial pulse window...");
-        const chunk = await recordSingleWindow(stream, 4500);
+        setPhaseLabel("Capturing 4.0s live facial pulse window...");
+        const chunk = await recordSingleWindow(stream, 4000);
         if (!activeRef.current) break;
-        setPhaseLabel("Analyzing forehead & cheek rPPG on FastAPI...");
+        setPhaseLabel("Analyzing forehead & cheek rPPG on backend...");
         const res = await api.analyzeBioShieldLive(chunk, "live_camera.webm");
         if (!activeRef.current) break;
         setLiveResult(res);
-        setPhaseLabel("Live monitoring active (updating every ~4.5s)");
+        setPhaseLabel("Live monitoring active (updating every ~4s)");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not access camera or analyze live stream.");

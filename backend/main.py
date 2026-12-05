@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
@@ -10,6 +12,13 @@ from backend.api.routes_incidents import router as incidents_router
 from backend.api.routes_user import router as user_router
 from backend.core.config import settings
 from backend.core.rate_limit import limiter
+from backend.services.hookguard.video.preprocess import prewarm_video_models
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    prewarm_video_models()
+    yield
 
 
 def create_app() -> FastAPI:
@@ -17,6 +26,7 @@ def create_app() -> FastAPI:
         title="FraudShield AI API",
         version="0.1.0",
         description="Hook-first AI scam, deepfake, and social-engineering detection backend.",
+        lifespan=_lifespan,
     )
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)

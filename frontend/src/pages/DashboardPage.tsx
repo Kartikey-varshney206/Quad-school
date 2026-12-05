@@ -45,6 +45,15 @@ export function DashboardPage({
               </button>
               <button
                 onClick={() => {
+                  onOpenHookSub("voice");
+                  onNavigate("hookguard");
+                }}
+                className="rounded-lg border border-cyan-500/40 bg-cyan-600/15 px-4 py-2.5 text-sm font-medium text-cyan-200 hover:bg-cyan-600/25"
+              >
+                Check Recent Call (6s Mic)
+              </button>
+              <button
+                onClick={() => {
                   onOpenHookSub("pressure");
                   onNavigate("hookguard");
                 }}

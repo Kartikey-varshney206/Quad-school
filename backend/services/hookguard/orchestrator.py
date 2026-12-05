@@ -427,6 +427,7 @@ def analyze_bioshield_live_chunk(raw_bytes: bytes, filename: str = "live_chunk.w
         raw_bytes,
         filename,
         max_classifier_frames=1,
-        max_rppg_seconds=8.0,
+        max_rppg_seconds=6.0,
+        landmark_stride=6,
     )
     return analyze_bioshield_rppg(video_data)

@@ -104,11 +104,18 @@ def _resize_max_width(frame_rgb: np.ndarray, max_w: int = 360) -> np.ndarray:
     return cv2.resize(frame_rgb, (max_w, new_h), interpolation=cv2.INTER_AREA)
 
 
+def prewarm_video_models() -> None:
+    """Pre-initialize MediaPipe FaceLandmarker at startup so first live rPPG call is fast."""
+    _get_face_landmarker()
+    _get_haar_cascade()
+
+
 def extract_video_features(
     raw_bytes: bytes,
     filename: str,
     max_classifier_frames: int = 16,
     max_rppg_seconds: float = 15.0,
+    landmark_stride: int = 2,
 ) -> ExtractedVideoData:
     """Validate video bytes and extract face crops + fast MediaPipe facial ROI RGB time series."""
     if not raw_bytes:
@@ -175,8 +182,8 @@ def extract_video_features(
                     and len(data.classifier_frames) < max_classifier_frames
                 )
 
-                # Run landmark / face detector on even frames or when we don't have a cached face yet
-                if frame_idx % 2 == 0 or last_polys is None or need_classifier_crop:
+                # Run landmark / face detector every landmark_stride frames or when no cached face yet
+                if frame_idx % max(1, landmark_stride) == 0 or last_polys is None or need_classifier_crop:
                     if landmarker is not None:
                         mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(small_rgb))
                         with _LANDMARKER_LOCK:
