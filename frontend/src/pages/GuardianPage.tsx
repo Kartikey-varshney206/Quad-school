@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { createElement, useEffect, useState, type FormEvent } from "react";
 import { Bot, CheckCircle2, ExternalLink, Loader2, PhoneCall, Radio, ShieldCheck } from "lucide-react";
 import { api } from "../lib/api";
 import type {
@@ -26,6 +26,19 @@ export function GuardianPage() {
   useEffect(() => {
     api.getGuardianSession().then(setSessionInfo).catch(() => setSessionInfo(null));
   }, []);
+
+  useEffect(() => {
+    if (!sessionInfo?.agent_id) return;
+    const scriptId = "elevenlabs-convai-widget-script";
+    if (!document.getElementById(scriptId)) {
+      const s = document.createElement("script");
+      s.id = scriptId;
+      s.src = "https://unpkg.com/@elevenlabs/convai-widget-embed";
+      s.async = true;
+      s.type = "text/javascript";
+      document.body.appendChild(s);
+    }
+  }, [sessionInfo?.agent_id]);
 
   async function handleCallMyPhone(e: FormEvent) {
     e.preventDefault();
@@ -181,6 +194,15 @@ export function GuardianPage() {
         <p className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-xs text-amber-200">
           {sessionInfo.reason}
         </p>
+      )}
+
+      {sessionInfo?.agent_id && (
+        <div className="rounded-xl border border-indigo-500/30 bg-[#0B1120] p-4">
+          <p className="mb-2 text-xs font-semibold text-indigo-300">
+            Live Browser Voice Widget (Agent: {sessionInfo.agent_id})
+          </p>
+          {createElement("elevenlabs-convai", { "agent-id": sessionInfo.agent_id })}
+        </div>
       )}
 
       {/* Text / Tool Mode Guardian */}

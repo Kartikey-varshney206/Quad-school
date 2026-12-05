@@ -81,11 +81,15 @@ async def get_elevenlabs_signed_session() -> Dict[str, Any]:
             return {
                 "status": "unavailable",
                 "signed_url": None,
+                "agent_id": agent_id,
                 "widget_url": widget_url,
                 "share_url": share_url,
-                "phone_calling_configured": phone_ready,
+                "phone_calling_configured": False,
                 "default_phone_masked": default_phone_masked,
-                "reason": f"ElevenLabs returned HTTP {resp.status_code}.",
+                "reason": (
+                    f"ElevenLabs returned HTTP {resp.status_code}. "
+                    "Ensure your ELEVENLABS_API_KEY has Conversational AI (convai_read & convai_write) permissions."
+                ),
             }
         data = resp.json()
         return {
