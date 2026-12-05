@@ -2,6 +2,7 @@ import { supabase } from "./supabase";
 import type {
   AnalysisHistoryItem,
   ApproachAnalysisResponse,
+  BioShieldRPPGAssessment,
   FinancialIntentDetail,
   GuardianAnalyzeResponse,
   GuardianSessionInfo,
@@ -105,6 +106,12 @@ export const api = {
     const fd = new FormData();
     fd.append("file", file);
     return requestMultipart<HookVideoAnalysisResponse>("/api/hook/analyze/video", fd);
+  },
+
+  analyzeBioShieldLive: (blob: Blob, filename = "live_chunk.webm") => {
+    const fd = new FormData();
+    fd.append("file", blob, filename);
+    return requestMultipart<BioShieldRPPGAssessment>("/api/hook/analyze/bioshield-live", fd);
   },
 
   getHistory: () =>

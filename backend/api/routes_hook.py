@@ -12,9 +12,14 @@ from backend.schemas.hookguard import (
     PressureFindingDetail,
     TextAnalyzeRequest,
 )
-from backend.schemas.multimodal import HookAudioAnalysisResponse, HookVideoAnalysisResponse
+from backend.schemas.multimodal import (
+    BioShieldRPPGAssessment,
+    HookAudioAnalysisResponse,
+    HookVideoAnalysisResponse,
+)
 from backend.services.hookguard.financial_intent.service import analyze_financial_intent
 from backend.services.hookguard.orchestrator import (
+    analyze_bioshield_live_chunk,
     analyze_hook_audio,
     analyze_hook_text,
     analyze_hook_video,
@@ -94,6 +99,23 @@ async def hook_analyze_audio(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
 
 
+@router.post("/analyze/bioshield-live", response_model=BioShieldRPPGAssessment)
+@limiter.limit("30/minute")
+async def hook_analyze_bioshield_live(
+    request: Request,
+    file: UploadFile = File(...),
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> BioShieldRPPGAssessment:
+    """Real-time BioShield rPPG analysis for live webcam/phone-camera video chunks."""
+    raw_bytes = await file.read()
+    try:
+        return analyze_bioshield_live_chunk(raw_bytes, file.filename or "live_chunk.webm")
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+
 @router.post("/analyze/video", response_model=HookVideoAnalysisResponse)
 @limiter.limit("12/minute")
 async def hook_analyze_video(
@@ -111,6 +133,23 @@ async def hook_analyze_video(
             incident_id=incident_id,
             user=user,
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+
+@router.post("/analyze/bioshield-live", response_model=BioShieldRPPGAssessment)
+@limiter.limit("30/minute")
+async def hook_analyze_bioshield_live(
+    request: Request,
+    file: UploadFile = File(...),
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> BioShieldRPPGAssessment:
+    """Real-time BioShield rPPG analysis for live webcam/phone-camera video chunks."""
+    raw_bytes = await file.read()
+    try:
+        return analyze_bioshield_live_chunk(raw_bytes, file.filename or "live_chunk.webm")
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except RuntimeError as exc:

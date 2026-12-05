@@ -11,6 +11,7 @@ from backend.schemas.hookguard import (
     TextAnalyzeRequest,
 )
 from backend.schemas.multimodal import (
+    BioShieldRPPGAssessment,
     HookAudioAnalysisResponse,
     HookVideoAnalysisResponse,
 )
@@ -418,3 +419,14 @@ async def analyze_hook_video(
         recommended_actions=recommended_actions,
         explanation=explanation,
     )
+
+
+def analyze_bioshield_live_chunk(raw_bytes: bytes, filename: str = "live_chunk.webm") -> BioShieldRPPGAssessment:
+    """Fast real-time BioShield rPPG pipeline for live camera chunks (skips heavy ViT classifier)."""
+    video_data = extract_video_features(
+        raw_bytes,
+        filename,
+        max_classifier_frames=1,
+        max_rppg_seconds=8.0,
+    )
+    return analyze_bioshield_rppg(video_data)

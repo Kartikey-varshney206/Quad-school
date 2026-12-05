@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from "react";
-import { Activity, FileAudio, FileVideo, Loader2, Shield } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Activity, Camera, CameraOff, FileAudio, FileVideo, Loader2, Shield } from "lucide-react";
 import { api } from "../lib/api";
 import { FindingsReport } from "../components/FindingsReport";
 import { RiskBadge } from "../components/RiskBadge";
 import type { HookSubPage } from "../components/Sidebar";
 import type {
+  BioShieldRPPGAssessment,
   FinancialIntentDetail,
   HookAudioAnalysisResponse,
   HookTextAnalysisResponse,
@@ -60,9 +61,8 @@ export function HookGuardPages({
       {subPage === "pressure" && <PressureGuardPanel />}
       {subPage === "trust-financial" && <FinancialIntentPanel />}
       {subPage === "voice" && <VoiceDeepfakePanel onAnalysisComplete={onAnalysisComplete} />}
-      {(subPage === "video" || subPage === "bioshield") && (
-        <VideoAndBioShieldPanel focusBioShield={subPage === "bioshield"} onAnalysisComplete={onAnalysisComplete} />
-      )}
+      {subPage === "video" && <VideoDeepfakePanel onAnalysisComplete={onAnalysisComplete} />}
+      {subPage === "bioshield" && <LiveBioShieldPanel />}
     </div>
   );
 }
@@ -373,11 +373,9 @@ function VoiceDeepfakePanel({ onAnalysisComplete }: { onAnalysisComplete?: () =>
   );
 }
 
-function VideoAndBioShieldPanel({
-  focusBioShield,
+function VideoDeepfakePanel({
   onAnalysisComplete,
 }: {
-  focusBioShield: boolean;
   onAnalysisComplete?: () => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
@@ -405,12 +403,8 @@ function VideoAndBioShieldPanel({
     <div className="space-y-6">
       <form onSubmit={handleSubmit} className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-4">
         <div className="flex items-center gap-2 text-sm font-semibold text-purple-300">
-          {focusBioShield ? <Activity className="h-4 w-4" /> : <FileVideo className="h-4 w-4" />}
-          <span>
-            {focusBioShield
-              ? "BioShield rPPG (POS & CHROM Pulse Quality Assessment)"
-              : "Video Deepfake Detection & BioShield rPPG"}
-          </span>
+          <FileVideo className="h-4 w-4" />
+          <span>Video Deepfake Detection (Choose File)</span>
         </div>
         <div>
           <label className="block text-xs text-slate-400">Upload Video (.mp4, .mov, .webm, .avi, .mkv)</label>
@@ -428,7 +422,7 @@ function VideoAndBioShieldPanel({
           className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
         >
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-          <span>{loading ? "Extracting Landmarks, Classifier & rPPG..." : "Analyze Video & BioShield"}</span>
+          <span>{loading ? "Extracting Landmarks & Classifying Video..." : "Analyze Uploaded Video"}</span>
         </button>
         {error && <p className="rounded-lg bg-rose-500/15 p-3 text-xs text-rose-300">{error}</p>}
       </form>
@@ -466,34 +460,245 @@ function VideoAndBioShieldPanel({
 
           <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-emerald-300">BioShield rPPG ({res.bioshield_rppg.status})</h3>
+              <h3 className="font-semibold text-emerald-300">Supporting rPPG ({res.bioshield_rppg.status})</h3>
               <span className="rounded bg-slate-800 px-2 py-0.5 text-xs font-mono text-slate-200">
                 Quality: {res.bioshield_rppg.signal_quality}
               </span>
             </div>
             <p className="text-sm text-slate-300">{res.bioshield_rppg.assessment}</p>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded bg-[#060913] p-2.5">
-                <div className="text-slate-400">POS Estimate</div>
-                <div className="mt-1 font-mono text-white">
-                  {res.bioshield_rppg.pos_result?.estimated_bpm
-                    ? `${res.bioshield_rppg.pos_result.estimated_bpm} BPM (${res.bioshield_rppg.pos_result.spectral_snr_db} dB)`
-                    : "Inconclusive"}
-                </div>
-              </div>
-              <div className="rounded bg-[#060913] p-2.5">
-                <div className="text-slate-400">CHROM Estimate</div>
-                <div className="mt-1 font-mono text-white">
-                  {res.bioshield_rppg.chrom_result?.estimated_bpm
-                    ? `${res.bioshield_rppg.chrom_result.estimated_bpm} BPM (${res.bioshield_rppg.chrom_result.spectral_snr_db} dB)`
-                    : "Inconclusive"}
-                </div>
-              </div>
-            </div>
             <p className="text-xs text-amber-300/90">{res.bioshield_rppg.limitations_notice}</p>
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function LiveBioShieldPanel() {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const activeRef = useRef(false);
+
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState("");
+  const [running, setRunning] = useState(false);
+  const [phaseLabel, setPhaseLabel] = useState("Camera inactive");
+  const [error, setError] = useState<string | null>(null);
+  const [liveResult, setLiveResult] = useState<BioShieldRPPGAssessment | null>(null);
+
+  const stopCamera = useCallback(() => {
+    activeRef.current = false;
+    setRunning(false);
+    setPhaseLabel("Camera stopped");
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    navigator.mediaDevices
+      ?.enumerateDevices()
+      .then((list) => setDevices(list.filter((d) => d.kind === "videoinput")))
+      .catch(() => {});
+    return () => {
+      stopCamera();
+    };
+  }, [stopCamera]);
+
+  async function recordSingleWindow(stream: MediaStream, durationMs = 5500): Promise<Blob> {
+    return new Promise((resolve, reject) => {
+      const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp8")
+        ? "video/webm;codecs=vp8"
+        : "video/webm";
+      const recorder = new MediaRecorder(stream, { mimeType });
+      const chunks: BlobPart[] = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunks.push(ev.data);
+      };
+      recorder.onerror = () => reject(new Error("Camera recording error."));
+      recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
+      recorder.start();
+      setTimeout(() => {
+        if (recorder.state !== "inactive") recorder.stop();
+      }, durationMs);
+    });
+  }
+
+  async function startLiveBioShield() {
+    setError(null);
+    try {
+      const constraints: MediaStreamConstraints = {
+        video: selectedDeviceId
+          ? { deviceId: { exact: selectedDeviceId }, frameRate: { ideal: 30 } }
+          : { facingMode: "user", frameRate: { ideal: 30 } },
+        audio: false,
+      };
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+      // Refresh device labels after permission grant so phone camera names show clearly
+      const updated = await navigator.mediaDevices.enumerateDevices();
+      setDevices(updated.filter((d) => d.kind === "videoinput"));
+
+      activeRef.current = true;
+      setRunning(true);
+
+      while (activeRef.current && streamRef.current) {
+        setPhaseLabel("Capturing 5.5s live facial pulse window...");
+        const chunk = await recordSingleWindow(stream, 5500);
+        if (!activeRef.current) break;
+        setPhaseLabel("Analyzing forehead & cheek rPPG on FastAPI...");
+        const res = await api.analyzeBioShieldLive(chunk, "live_camera.webm");
+        if (!activeRef.current) break;
+        setLiveResult(res);
+        setPhaseLabel("Live monitoring active (updating every ~5.5s)");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not access camera or analyze live stream.");
+      stopCamera();
+    }
+  }
+
+  function getLivenessSummary(res: BioShieldRPPGAssessment) {
+    if (res.signal_quality === "sufficient" && res.pos_result?.estimated_bpm) {
+      return {
+        tone: "border-emerald-500/40 bg-emerald-500/10 text-emerald-200",
+        headline: `Real-Person Pulse Signal Detected (~${res.pos_result.estimated_bpm} BPM)`,
+        detail:
+          "Coherent physiological skin-perfusion pulse observed across facial ROIs. Supporting live human indicator only—not proof of identity.",
+      };
+    }
+    if (res.signal_quality === "degraded") {
+      return {
+        tone: "border-amber-500/40 bg-amber-500/10 text-amber-200",
+        headline: "Weak / Degraded Pulse Signal — Improve Lighting & Hold Steady",
+        detail:
+          "Cannot confirm clearly yet; face movement, uneven light, or low frame rate is degrading the pulse signal.",
+      };
+    }
+    return {
+      tone: "border-slate-700 bg-slate-900/70 text-slate-200",
+      headline: "Inconclusive Signal — Hold Face Steady in Clear Light",
+      detail:
+        "Insufficient rPPG signal quality to assess live pulse. Note: inconclusive rPPG does NOT prove synthetic or fake video.",
+    };
+  }
+
+  const verdict = liveResult ? getLivenessSummary(liveResult) : null;
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-xl border border-emerald-500/30 bg-[#0B1120] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-semibold text-emerald-300">
+              <Activity className="h-4 w-4" /> Real-Time BioShield rPPG (Live Camera / Phone Camera)
+            </h2>
+            <p className="mt-1 text-xs text-slate-400">
+              Connect your phone camera (or webcam), grant explicit camera permission, and hold steady in good light.
+              Every ~5.5 seconds, FastAPI extracts forehead &amp; cheek RGB series using MediaPipe + POS/CHROM.
+            </p>
+          </div>
+          <span className="rounded-full border border-slate-700 bg-[#060913] px-3 py-1 text-xs text-slate-300">
+            {phaseLabel}
+          </span>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="sm:col-span-2">
+            <label className="block text-xs text-slate-400">Select Camera Device (Phone Camera / Webcam)</label>
+            <select
+              disabled={running}
+              value={selectedDeviceId}
+              onChange={(e) => setSelectedDeviceId(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-700 bg-[#060913] px-3 py-2 text-xs text-white"
+            >
+              <option value="">Default Front / Connected Camera</option>
+              {devices.map((d, idx) => (
+                <option key={d.deviceId || idx} value={d.deviceId}>
+                  {d.label || `Camera ${idx + 1}`}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-end gap-2">
+            {!running ? (
+              <button
+                type="button"
+                onClick={startLiveBioShield}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"
+              >
+                <Camera className="h-4 w-4" /> Start Live rPPG
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={stopCamera}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500"
+              >
+                <CameraOff className="h-4 w-4" /> Stop Camera
+              </button>
+            )}
+          </div>
+        </div>
+
+        {error && <p className="rounded-lg bg-rose-500/15 p-3 text-xs text-rose-300">{error}</p>}
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#060913]">
+            <video ref={videoRef} autoPlay playsInline muted className="aspect-video w-full object-cover" />
+          </div>
+
+          <div className="space-y-3">
+            {verdict ? (
+              <div className={`rounded-xl border p-4 space-y-2 ${verdict.tone}`}>
+                <div className="text-sm font-bold">{verdict.headline}</div>
+                <p className="text-xs opacity-90">{verdict.detail}</p>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-slate-800 bg-[#060913] p-4 text-xs text-slate-400">
+                Start the live camera to begin real-time pulse-signal monitoring.
+              </div>
+            )}
+
+            {liveResult && (
+              <div className="rounded-xl border border-slate-800 bg-[#060913] p-4 space-y-2 text-xs">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="text-slate-400">POS Pulse: </span>
+                    <span className="font-mono text-white">
+                      {liveResult.pos_result?.estimated_bpm ? `${liveResult.pos_result.estimated_bpm} BPM` : "N/A"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">CHROM Pulse: </span>
+                    <span className="font-mono text-white">
+                      {liveResult.chrom_result?.estimated_bpm ? `${liveResult.chrom_result.estimated_bpm} BPM` : "N/A"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Signal Quality: </span>
+                    <span className="font-mono text-emerald-300">{liveResult.signal_quality}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Tracked Frames: </span>
+                    <span className="font-mono text-white">
+                      {liveResult.tracked_frames} @ {liveResult.fps} FPS
+                    </span>
+                  </div>
+                </div>
+                <p className="text-amber-300/90 pt-1">{liveResult.limitations_notice}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

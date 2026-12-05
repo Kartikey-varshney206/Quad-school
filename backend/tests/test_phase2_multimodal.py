@@ -139,3 +139,12 @@ def test_video_endpoint_handles_valid_mp4(authed_client: TestClient):
     assert body["video_deepfake"]["status"] in {"completed", "inconclusive", "unavailable"}
     assert body["bioshield_rppg"]["status"] == "inconclusive"
     assert body["bioshield_rppg"]["signal_quality"] == "insufficient"
+
+    live_resp = authed_client.post(
+        "/api/hook/analyze/bioshield-live",
+        files={"file": ("live_chunk.mp4", mp4_bytes, "video/mp4")},
+    )
+    assert live_resp.status_code == 200
+    live_body = live_resp.json()
+    assert live_body["status"] == "inconclusive"
+    assert live_body["signal_quality"] == "insufficient"
