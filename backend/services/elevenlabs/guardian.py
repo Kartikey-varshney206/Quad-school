@@ -1,4 +1,5 @@
-from typing import Any, Dict, List
+import re
+from typing import Any, Dict, List, Optional
 
 import httpx
 
@@ -7,7 +8,12 @@ from backend.core.logging import logger
 from backend.core.security import AuthenticatedUser
 from backend.database.repository import repo
 from backend.schemas.approachguard import SMSAnalyzeRequest, WebsiteAnalyzeRequest
-from backend.schemas.assistant import GuardianAnalyzeRequest, GuardianAnalyzeResponse
+from backend.schemas.assistant import (
+    GuardianAnalyzeRequest,
+    GuardianAnalyzeResponse,
+    OutboundCallRequest,
+    OutboundCallResponse,
+)
 from backend.schemas.hookguard import TextAnalyzeRequest
 from backend.services.approachguard.sms_service import analyze_sms
 from backend.services.approachguard.websites.service import analyze_website
@@ -39,13 +45,28 @@ async def get_elevenlabs_signed_session() -> Dict[str, Any]:
     """Issue a short-lived signed URL for ElevenLabs Conversational AI without exposing API key."""
     api_key = settings.elevenlabs_api_key.strip()
     agent_id = settings.elevenlabs_agent_id.strip()
+    phone_ready = bool(api_key and agent_id)
+    widget_url = settings.elevenlabs_widget_url.strip() or None
+    share_url = settings.elevenlabs_share_url.strip() or (
+        f"https://elevenlabs.io/app/talk-to?agent_id={agent_id}" if agent_id else None
+    )
+    default_phone_masked = (
+        _mask_phone(settings.default_registered_phone.strip())
+        if settings.default_registered_phone.strip()
+        else None
+    )
+
     if not api_key or not agent_id:
         return {
             "status": "unavailable",
             "signed_url": None,
+            "widget_url": widget_url,
+            "share_url": share_url,
+            "phone_calling_configured": False,
+            "default_phone_masked": default_phone_masked,
             "reason": (
                 "ELEVENLABS_API_KEY and ELEVENLABS_AGENT_ID must both be configured to open a live "
-                "ElevenLabs voice session. You can still use the grounded backend Guardian chat below."
+                "ElevenLabs voice session or trigger Twilio phone calls."
             ),
         }
 
@@ -60,6 +81,10 @@ async def get_elevenlabs_signed_session() -> Dict[str, Any]:
             return {
                 "status": "unavailable",
                 "signed_url": None,
+                "widget_url": widget_url,
+                "share_url": share_url,
+                "phone_calling_configured": phone_ready,
+                "default_phone_masked": default_phone_masked,
                 "reason": f"ElevenLabs returned HTTP {resp.status_code}.",
             }
         data = resp.json()
@@ -67,10 +92,163 @@ async def get_elevenlabs_signed_session() -> Dict[str, Any]:
             "status": "ready",
             "signed_url": data.get("signed_url"),
             "agent_id": agent_id,
+            "widget_url": widget_url,
+            "share_url": share_url,
+            "phone_calling_configured": phone_ready,
+            "default_phone_masked": default_phone_masked,
         }
     except Exception as exc:
         logger.warning("Failed to get ElevenLabs signed URL: %s", exc)
-        return {"status": "unavailable", "signed_url": None, "reason": str(exc)}
+        return {
+            "status": "unavailable",
+            "signed_url": None,
+            "widget_url": widget_url,
+            "share_url": share_url,
+            "phone_calling_configured": False,
+            "default_phone_masked": default_phone_masked,
+            "reason": str(exc),
+        }
+
+
+_E164_RE = re.compile(r"^\+[1-9]\d{6,14}$")
+
+
+def _mask_phone(phone: str) -> str:
+    if len(phone) <= 6:
+        return "***"
+    return f"{phone[:4]}****{phone[-3:]}"
+
+
+async def _resolve_agent_phone_number_id(api_key: str, agent_id: str) -> Optional[str]:
+    configured = settings.elevenlabs_phone_number_id.strip()
+    if configured:
+        return configured
+    try:
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            resp = await client.get(
+                "https://api.elevenlabs.io/v1/convai/phone-numbers",
+                headers={"xi-api-key": api_key},
+            )
+        if resp.status_code != 200:
+            return None
+        items = resp.json()
+        if isinstance(items, list) and items:
+            # Prefer a phone number assigned to this agent_id, else first imported Twilio number
+            for item in items:
+                assigned = item.get("assigned_agent") or {}
+                if assigned.get("agent_id") == agent_id and item.get("phone_number_id"):
+                    return str(item["phone_number_id"])
+            if items[0].get("phone_number_id"):
+                return str(items[0]["phone_number_id"])
+    except Exception as exc:
+        logger.warning("Failed to resolve ElevenLabs phone_number_id: %s", exc)
+    return None
+
+
+async def trigger_guardian_outbound_call(
+    req: OutboundCallRequest,
+    user: AuthenticatedUser,
+) -> OutboundCallResponse:
+    """Trigger an outbound Twilio call from FraudShield Guardian via ElevenLabs ConvAI API."""
+    api_key = settings.elevenlabs_api_key.strip()
+    agent_id = settings.elevenlabs_agent_id.strip()
+    target_phone = (req.to_number or settings.default_registered_phone or "").strip()
+
+    if not target_phone:
+        raise ValueError(
+            "Provide a registered phone number in E.164 format (e.g. +919876543210) "
+            "or set DEFAULT_REGISTERED_PHONE in .env."
+        )
+    if not _E164_RE.match(target_phone):
+        raise ValueError("Phone number must be in strict E.164 format (e.g. +919876543210).")
+
+    if not api_key or not agent_id:
+        return OutboundCallResponse(
+            success=False,
+            status="unavailable",
+            message="ELEVENLABS_API_KEY and ELEVENLABS_AGENT_ID must be configured before placing a call.",
+            to_number_masked=_mask_phone(target_phone),
+        )
+
+    phone_number_id = await _resolve_agent_phone_number_id(api_key, agent_id)
+    if not phone_number_id:
+        return OutboundCallResponse(
+            success=False,
+            status="unavailable",
+            message=(
+                "No Twilio phone number is linked to your ElevenLabs account yet. "
+                "Import your Twilio number in ElevenLabs -> Phone Numbers or set ELEVENLABS_PHONE_NUMBER_ID in .env."
+            ),
+            to_number_masked=_mask_phone(target_phone),
+        )
+
+    # Ground call context with the user's real latest analysis or incident
+    latest_summary = "No prior scan selected."
+    latest_risk = "unknown"
+    try:
+        if req.incident_id:
+            inc = await repo.get_incident_with_analyses(user, req.incident_id)
+            if inc:
+                detail = build_incident_detail_from_record(inc)
+                latest_summary = detail.combined_explanation
+                latest_risk = str(detail.overall_risk if detail.overall_risk is not None else "unknown")
+        else:
+            analyses = await repo.list_analyses(user, limit=1)
+            if analyses:
+                latest_summary = str(analyses[0].get("explanation") or "")[:400]
+                latest_risk = str(analyses[0].get("risk_score") or "unknown")
+    except Exception:
+        pass
+
+    payload = {
+        "agent_id": agent_id,
+        "agent_phone_number_id": phone_number_id,
+        "to_number": target_phone,
+        "conversation_initiation_client_data": {
+            "dynamic_variables": {
+                "user_email": user.email or "user",
+                "latest_risk_score": latest_risk,
+                "latest_summary": latest_summary,
+                "briefing_note": (req.briefing_note or "").strip(),
+            }
+        },
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(
+                "https://api.elevenlabs.io/v1/convai/twilio/outbound-call",
+                headers={
+                    "xi-api-key": api_key,
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+            )
+        if resp.status_code not in (200, 201):
+            logger.warning("ElevenLabs Twilio outbound-call error %s: %s", resp.status_code, resp.text[:300])
+            return OutboundCallResponse(
+                success=False,
+                status="failed",
+                message=f"ElevenLabs outbound call returned HTTP {resp.status_code}: {resp.text[:200]}",
+                to_number_masked=_mask_phone(target_phone),
+            )
+        body = resp.json()
+        return OutboundCallResponse(
+            success=bool(body.get("success", True)),
+            status="initiated",
+            message=str(body.get("message") or "Guardian call initiated to your registered phone."),
+            to_number_masked=_mask_phone(target_phone),
+            conversation_id=body.get("conversation_id"),
+            call_sid=body.get("callSid"),
+        )
+    except Exception as exc:
+        logger.warning("ElevenLabs Twilio outbound-call exception: %s", exc)
+        return OutboundCallResponse(
+            success=False,
+            status="failed",
+            message=f"Outbound call request failed: {exc}",
+            to_number_masked=_mask_phone(target_phone),
+        )
 
 
 async def run_guardian_assistant(

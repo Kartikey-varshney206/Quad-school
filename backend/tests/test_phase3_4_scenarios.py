@@ -228,3 +228,22 @@ def test_fraudshield_guardian_grounded_and_session(authed_client: TestClient):
     assert len(body["calm_summary"]) > 10
     assert len(body["safe_next_steps"]) >= 1
     assert "backend_data" in body and body["backend_data"] is not None
+
+
+def test_guardian_outbound_call_validation_and_unavailable(authed_client: TestClient):
+    # Reject invalid non-E.164 numbers
+    bad_resp = authed_client.post(
+        "/api/assistant/call",
+        json={"to_number": "9876543210"},
+    )
+    assert bad_resp.status_code == 400
+
+    # Valid E.164 returns explicit unavailable when ELEVENLABS_AGENT_ID is not yet set
+    resp = authed_client.post(
+        "/api/assistant/call",
+        json={"to_number": "+919876543210", "briefing_note": "Testing Guardian call"},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["to_number_masked"] == "+919****210"
+    assert body["status"] in {"initiated", "unavailable", "failed"}

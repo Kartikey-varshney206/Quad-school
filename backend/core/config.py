@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     # ElevenLabs
     elevenlabs_api_key: str = ""
     elevenlabs_agent_id: str = ""
+    elevenlabs_phone_number_id: str = ""
+    default_registered_phone: str = ""
+    elevenlabs_widget_url: str = ""
+    elevenlabs_share_url: str = ""
 
     # Optional URL Threat Reputation
     google_safe_browsing_api_key: str = ""

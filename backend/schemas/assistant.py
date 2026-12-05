@@ -28,3 +28,22 @@ class GuardianAnalyzeResponse(BaseModel):
         ]
     )
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class OutboundCallRequest(BaseModel):
+    to_number: Optional[str] = Field(
+        default=None,
+        description="Registered phone number in E.164 format, e.g. +919876543210",
+    )
+    incident_id: Optional[str] = None
+    briefing_note: Optional[str] = Field(default=None, max_length=500)
+
+
+class OutboundCallResponse(BaseModel):
+    success: bool
+    status: str  # initiated | unavailable | failed
+    message: str
+    to_number_masked: Optional[str] = None
+    conversation_id: Optional[str] = None
+    call_sid: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

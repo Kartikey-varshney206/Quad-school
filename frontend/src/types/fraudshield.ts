@@ -271,3 +271,24 @@ export interface TrustedContact {
   consent_status: string;
   created_at: string;
 }
+
+export interface GuardianSessionInfo {
+  status: string;
+  signed_url: string | null;
+  agent_id?: string;
+  widget_url?: string | null;
+  share_url?: string | null;
+  phone_calling_configured?: boolean;
+  default_phone_masked?: string | null;
+  reason?: string;
+}
+
+export interface OutboundCallResponse {
+  success: boolean;
+  status: string;
+  message: string;
+  to_number_masked?: string | null;
+  conversation_id?: string | null;
+  call_sid?: string | null;
+  created_at: string;
+}

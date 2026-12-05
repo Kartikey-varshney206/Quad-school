@@ -4,11 +4,13 @@ import type {
   ApproachAnalysisResponse,
   FinancialIntentDetail,
   GuardianAnalyzeResponse,
+  GuardianSessionInfo,
   HealthStatus,
   HookAudioAnalysisResponse,
   HookTextAnalysisResponse,
   HookVideoAnalysisResponse,
   IncidentDetailResponse,
+  OutboundCallResponse,
   PressureFindingDetail,
   TrustedContact,
 } from "../types/fraudshield";
@@ -191,8 +193,13 @@ export const api = {
     requestJson<{ deleted: boolean }>(`/api/user/trusted-contacts/${id}`, { method: "DELETE" }),
 
   // FraudShield Guardian
-  getGuardianSession: () =>
-    requestJson<{ status: string; signed_url: string | null; reason?: string }>("/api/assistant/session"),
+  getGuardianSession: () => requestJson<GuardianSessionInfo>("/api/assistant/session"),
+
+  callRegisteredPhone: (payload: { to_number?: string; briefing_note?: string }) =>
+    requestJson<OutboundCallResponse>("/api/assistant/call", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
   guardianAnalyze: (payload: {
     action: "analyze_text" | "analyze_sms" | "analyze_website" | "get_incident_report" | "get_latest_analysis";
