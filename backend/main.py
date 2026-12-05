@@ -43,7 +43,7 @@ def create_app() -> FastAPI:
         return {
             "status": "ok",
             "app_env": settings.app_env,
-            "supabase_configured": settings.supabase_configured,
+            "storage_backend": "sqlite",
             "nvidia_configured": settings.nvidia_configured,
             "nvidia_model": settings.nvidia_llm_model if settings.nvidia_configured else None,
             "elevenlabs_configured": bool(settings.elevenlabs_api_key.strip()),

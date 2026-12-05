@@ -14,10 +14,6 @@ services:
         value: auto
       - key: BACKEND_CORS_ORIGINS
         sync: false
-      - key: SUPABASE_URL
-        sync: false
-      - key: SUPABASE_ANON_KEY
-        sync: false
       - key: NVIDIA_API_KEY
         sync: false
       - key: NVIDIA_LLM_MODEL

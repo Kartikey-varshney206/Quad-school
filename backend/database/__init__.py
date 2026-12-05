@@ -1,1 +1,1 @@
-"""Database schema, Supabase PostgREST repository, and storage helpers."""
+"""Local SQLite persistence repository for FraudShield AI."""

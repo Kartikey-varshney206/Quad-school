@@ -73,7 +73,7 @@ export interface HookTextAnalysisResponse {
 export interface HealthStatus {
   status: string;
   app_env: string;
-  supabase_configured: boolean;
+  storage_backend: string;
   nvidia_configured: boolean;
   nvidia_model: string | null;
   elevenlabs_configured: boolean;

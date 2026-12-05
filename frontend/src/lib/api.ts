@@ -1,4 +1,3 @@
-import { supabase } from "./supabase";
 import type {
   AnalysisHistoryItem,
   ApproachAnalysisResponse,
@@ -17,33 +16,34 @@ import type {
 } from "../types/fraudshield";
 
 const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || "http://localhost:8000").replace(/\/$/, "");
+const CLIENT_ID_STORAGE_KEY = "fraudshield_client_id";
 
-async function getBearerToken(): Promise<string | null> {
-  if (!supabase) return null;
-  const { data } = await supabase.auth.getSession();
-  return data.session?.access_token ?? null;
+function getClientId(): string {
+  try {
+    let cid = localStorage.getItem(CLIENT_ID_STORAGE_KEY);
+    if (!cid) {
+      cid = "fs_" + Math.random().toString(36).slice(2, 12);
+      localStorage.setItem(CLIENT_ID_STORAGE_KEY, cid);
+    }
+    return cid;
+  } catch {
+    return "local_workspace";
+  }
 }
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
-  const headers: Record<string, string> = {
+  return {
     "Content-Type": "application/json",
+    "X-Client-Id": getClientId(),
   };
-  const token = await getBearerToken();
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-  return headers;
 }
 
 async function requestMultipart<T>(path: string, formData: FormData): Promise<T> {
-  const token = await getBearerToken();
-  const headers: Record<string, string> = {};
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
   const resp = await fetch(`${API_BASE}${path}`, {
     method: "POST",
-    headers,
+    headers: {
+      "X-Client-Id": getClientId(),
+    },
     body: formData,
   });
   if (!resp.ok) {

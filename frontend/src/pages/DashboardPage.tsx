@@ -59,7 +59,7 @@ export function DashboardPage({
               <dl className="mt-3 space-y-1.5 text-xs">
                 <StatusRow label="API Server" ok={health.status === "ok"} text={health.status} />
                 <StatusRow label="NVIDIA NIM" ok={health.nvidia_configured} text={health.nvidia_configured ? "Configured" : "Not configured"} />
-                <StatusRow label="Supabase Auth/DB" ok={health.supabase_configured} text={health.supabase_configured ? "Configured" : "Not configured"} />
+                <StatusRow label="Storage" ok text={health.storage_backend || "sqlite"} />
                 <StatusRow label="OCR Engine" ok text={health.ocr_engine} />
               </dl>
             ) : (

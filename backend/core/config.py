@@ -1,8 +1,6 @@
 from pathlib import Path
 from typing import List
-from urllib.parse import urlparse
 
-from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -22,23 +20,7 @@ class Settings(BaseSettings):
     backend_cors_origins: str = "http://localhost:5173"
     max_upload_mb: int = 25
     rate_limit_per_minute: int = 30
-
-    # Supabase
-    supabase_url: str = ""
-    supabase_anon_key: str = ""
-    supabase_service_role_key: str = ""
-    supabase_storage_bucket: str = "fraudshield-evidence"
-
-    @field_validator("supabase_url", mode="before")
-    @classmethod
-    def _normalize_supabase_url(cls, val: str) -> str:
-        raw = str(val or "").strip()
-        if not raw:
-            return ""
-        parsed = urlparse(raw)
-        if parsed.scheme and parsed.netloc:
-            return f"{parsed.scheme}://{parsed.netloc}"
-        return raw.rstrip("/")
+    sqlite_db_path: str = str(ROOT_DIR / "backend" / "database" / "fraudshield.db")
 
     # NVIDIA NIM (OpenAI-compatible LLM & optional AI Vision OCR)
     nvidia_api_key: str = ""
@@ -71,10 +53,6 @@ class Settings(BaseSettings):
     @property
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
-
-    @property
-    def supabase_configured(self) -> bool:
-        return bool(self.supabase_url.strip() and self.supabase_anon_key.strip())
 
     @property
     def nvidia_configured(self) -> bool:

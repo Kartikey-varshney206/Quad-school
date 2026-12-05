@@ -41,16 +41,17 @@ def test_healthcheck(client: TestClient):
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "ok"
+    assert body["storage_backend"] == "sqlite"
     assert body["ocr_engine"] in {"auto", "easyocr", "ai_vision"}
     assert "nvidia_api_key" not in body
 
 
-def test_auth_fail_closed(client: TestClient):
-    resp = client.post("/api/hook/analyze/text", json={"text": "Send OTP right now"})
-    if settings.supabase_configured:
-        assert resp.status_code == 401
-    else:
-        assert resp.status_code == 503
+def test_workspace_client_id_scoping(client: TestClient):
+    resp = client.get("/api/user/history", headers={"X-Client-Id": "client_alpha_123"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["user"]["id"] == "client_alpha_123"
+    assert isinstance(body["analyses"], list)
 
 
 def test_ssrf_guard():
