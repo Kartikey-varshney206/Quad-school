@@ -180,3 +180,94 @@ export interface HookVideoAnalysisResponse {
   explanation: string;
   created_at: string;
 }
+
+export interface URLInspectionResult {
+  url: string;
+  domain: string;
+  scheme: string;
+  is_shortener: boolean;
+  has_ip_host: boolean;
+  suspicious_tld: boolean;
+  reputation_status: string;
+  reputation_hits: string[];
+  risk_indicators: string[];
+}
+
+export interface OCRResult {
+  status: AnalysisStatus;
+  engine_used: string;
+  extracted_text: string;
+  notes: string;
+}
+
+export interface QRDecodeResult {
+  decoded: boolean;
+  payloads: string[];
+  payload_type: string;
+  upi_params: Record<string, string>;
+  url_inspections: URLInspectionResult[];
+  safety_notice: string;
+}
+
+export interface ApproachAnalysisResponse {
+  analysis_id?: string | null;
+  channel: string;
+  status: AnalysisStatus;
+  persisted: boolean;
+  approach_risk: number | null;
+  extracted_urls: URLInspectionResult[];
+  ocr?: OCRResult | null;
+  qr?: QRDecodeResult | null;
+  impersonation_claims: string[];
+  hook_analysis?: HookTextAnalysisResponse | null;
+  risk_summary: HookRiskSummary;
+  findings: Finding[];
+  recommended_actions: string[];
+  explanation: string;
+  created_at: string;
+}
+
+export interface IncidentTimelineItem {
+  analysis_id: string;
+  cycle_type: string;
+  module_name: string;
+  input_type: string;
+  analysis_status: string;
+  risk_score: number | null;
+  explanation: string;
+  created_at: string;
+}
+
+export interface IncidentDetailResponse {
+  id: string;
+  title: string;
+  status: string;
+  hook_risk: number | null;
+  approach_risk: number | null;
+  overall_risk: number | null;
+  risk_band: RiskBand;
+  timeline: IncidentTimelineItem[];
+  hook_findings: IncidentTimelineItem[];
+  approach_findings: IncidentTimelineItem[];
+  combined_explanation: string;
+  recommended_actions: string[];
+  created_at: string;
+}
+
+export interface GuardianAnalyzeResponse {
+  guardian_name: string;
+  action_executed: string;
+  calm_summary: string;
+  confirmed_indicators: string[];
+  uncertain_indicators: string[];
+  safe_next_steps: string[];
+  guardrails_enforced: string[];
+}
+
+export interface TrustedContact {
+  id: string;
+  contact_name: string;
+  verification_method: string;
+  consent_status: string;
+  created_at: string;
+}

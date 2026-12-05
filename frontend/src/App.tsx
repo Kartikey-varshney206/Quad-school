@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Sidebar, type HookSubPage, type NavSection } from "./components/Sidebar";
+import { Sidebar, type ApproachSubPage, type HookSubPage, type NavSection } from "./components/Sidebar";
+import { ApproachGuardPages } from "./pages/ApproachGuardPages";
 import { AuthGate } from "./pages/AuthGate";
 import { DashboardPage } from "./pages/DashboardPage";
+import { GuardianPage } from "./pages/GuardianPage";
 import { HookGuardPages } from "./pages/HookGuardPages";
 import {
   EmergencyResponsePage,
   SecurityHistoryPage,
   SettingsPage,
 } from "./pages/HistoryAndSettingsPages";
+import { IncidentAnalysisPage } from "./pages/IncidentAnalysisPage";
+import { TrustedCirclePage } from "./pages/TrustedCirclePage";
 import { api } from "./lib/api";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import type { AnalysisHistoryItem, HealthStatus } from "./types/fraudshield";
@@ -18,6 +22,7 @@ export function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [section, setSection] = useState<NavSection>("dashboard");
   const [hookSubPage, setHookSubPage] = useState<HookSubPage>("overview");
+  const [approachSubPage, setApproachSubPage] = useState<ApproachSubPage>("sms");
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [history, setHistory] = useState<AnalysisHistoryItem[]>([]);
 
@@ -95,43 +100,20 @@ export function App() {
             />
           )}
           {section === "approachguard" && (
-            <PhasePlaceholder
-              title="ApproachGuard (Supporting Detection System)"
-              description="Calls, SMS, WhatsApp, SSRF-safe Websites, Advertisements (EasyOCR), and local QR scanning are scheduled in Broad Phase 3."
+            <ApproachGuardPages
+              subPage={approachSubPage}
+              onSelectSubPage={setApproachSubPage}
+              onAnalysisComplete={refreshHistory}
             />
           )}
-          {section === "incidents" && (
-            <PhasePlaceholder
-              title="Incident Analysis"
-              description="Chronological incident timelines, grouped Hook + Approach findings, and combined reports are scheduled in Broad Phase 3."
-            />
-          )}
-          {section === "guardian" && (
-            <PhasePlaceholder
-              title="FraudShield Guardian (ElevenLabs)"
-              description="Voice & conversational interface explaining verified backend findings is scheduled in Broad Phase 4."
-            />
-          )}
+          {section === "incidents" && <IncidentAnalysisPage history={history} />}
+          {section === "guardian" && <GuardianPage />}
           {section === "history" && <SecurityHistoryPage history={history} onRefresh={refreshHistory} />}
-          {section === "trusted" && (
-            <PhasePlaceholder
-              title="Trusted Circle"
-              description="Trusted contact verification methods and consent tracking are scheduled in Broad Phase 3."
-            />
-          )}
+          {section === "trusted" && <TrustedCirclePage />}
           {section === "emergency" && <EmergencyResponsePage />}
           {section === "settings" && <SettingsPage health={health} />}
         </div>
       </main>
-    </div>
-  );
-}
-
-function PhasePlaceholder({ title, description }: { title: string; description: string }) {
-  return (
-    <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-6">
-      <h1 className="text-xl font-bold text-white">{title}</h1>
-      <p className="mt-2 text-sm text-slate-400">{description}</p>
     </div>
   );
 }

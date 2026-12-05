@@ -3,7 +3,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
+from backend.api.routes_approach import router as approach_router
+from backend.api.routes_assistant import router as assistant_router
 from backend.api.routes_hook import router as hook_router
+from backend.api.routes_incidents import router as incidents_router
 from backend.api.routes_user import router as user_router
 from backend.core.config import settings
 from backend.core.rate_limit import limiter
@@ -40,6 +43,9 @@ def create_app() -> FastAPI:
         }
 
     app.include_router(hook_router)
+    app.include_router(approach_router)
+    app.include_router(incidents_router)
+    app.include_router(assistant_router)
     app.include_router(user_router)
     return app
 
