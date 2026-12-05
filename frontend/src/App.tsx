@@ -71,7 +71,14 @@ export function App() {
   }
 
   if (!session) {
-    return <AuthGate />;
+    return (
+      <AuthGate
+        onAuthenticated={(nextSession) => {
+          setSection("dashboard");
+          setSession(nextSession);
+        }}
+      />
+    );
   }
 
   return (

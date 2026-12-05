@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
+import type { Session } from "@supabase/supabase-js";
 import { Lock, Shield } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
 
-export function AuthGate() {
+export function AuthGate({ onAuthenticated }: { onAuthenticated?: (session: Session) => void }) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -41,12 +42,20 @@ VITE_SUPABASE_ANON_KEY=your-public-anon-key`}
     setMessage(null);
     try {
       if (mode === "signin") {
-        const { error: err } = await supabase.auth.signInWithPassword({ email, password });
+        const { data, error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) throw err;
+        if (data.session) onAuthenticated?.(data.session);
       } else {
-        const { error: err } = await supabase.auth.signUp({ email, password });
+        const { data, error: err } = await supabase.auth.signUp({ email, password });
         if (err) throw err;
-        setMessage("Account created. Check your email if confirmation is enabled, or sign in.");
+        if (data.session) {
+          onAuthenticated?.(data.session);
+          return;
+        }
+        setMode("signin");
+        setMessage(
+          "Account created! Confirm your email from your inbox (or turn off 'Confirm email' in Supabase Auth Providers -> Email), then Sign In to open the Dashboard."
+        );
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed.");
