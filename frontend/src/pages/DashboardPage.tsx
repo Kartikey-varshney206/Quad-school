@@ -1,14 +1,19 @@
-import { ArrowRight, Shield, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, RefreshCw, Shield, ShieldCheck, Sparkles } from "lucide-react";
+import { API_BASE } from "../lib/api";
 import type { AnalysisHistoryItem, HealthStatus } from "../types/fraudshield";
 import type { HookSubPage, NavSection } from "../components/Sidebar";
 
 export function DashboardPage({
   health,
+  healthError,
+  onRetryHealth,
   history,
   onNavigate,
   onOpenHookSub,
 }: {
   health: HealthStatus | null;
+  healthError?: string | null;
+  onRetryHealth?: () => void;
   history: AnalysisHistoryItem[];
   onNavigate: (section: NavSection) => void;
   onOpenHookSub: (sub: HookSubPage) => void;
@@ -62,6 +67,19 @@ export function DashboardPage({
                 <StatusRow label="Storage" ok text={health.storage_backend || "sqlite"} />
                 <StatusRow label="OCR Engine" ok text={health.ocr_engine} />
               </dl>
+            ) : healthError ? (
+              <div className="mt-3 space-y-2 text-xs">
+                <p className="text-rose-300">Backend unreachable at:</p>
+                <p className="break-all font-mono text-[11px] text-slate-300">{API_BASE}</p>
+                {onRetryHealth && (
+                  <button
+                    onClick={onRetryHealth}
+                    className="inline-flex items-center gap-1.5 rounded border border-slate-700 px-2.5 py-1 text-[11px] text-slate-200 hover:bg-slate-800"
+                  >
+                    <RefreshCw className="h-3 w-3" /> Retry
+                  </button>
+                )}
+              </div>
             ) : (
               <p className="mt-2 text-xs text-slate-400">Checking backend health...</p>
             )}

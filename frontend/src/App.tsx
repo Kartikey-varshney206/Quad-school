@@ -19,7 +19,22 @@ export function App() {
   const [hookSubPage, setHookSubPage] = useState<HookSubPage>("overview");
   const [approachSubPage, setApproachSubPage] = useState<ApproachSubPage>("sms");
   const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [healthError, setHealthError] = useState<string | null>(null);
   const [history, setHistory] = useState<AnalysisHistoryItem[]>([]);
+
+  const refreshHealth = useCallback(() => {
+    setHealthError(null);
+    api
+      .getHealth()
+      .then((h) => {
+        setHealth(h);
+        setHealthError(null);
+      })
+      .catch((err) => {
+        setHealth(null);
+        setHealthError(err instanceof Error ? err.message : "Backend unreachable");
+      });
+  }, []);
 
   const refreshHistory = useCallback(() => {
     api
@@ -29,9 +44,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    api.getHealth().then(setHealth).catch(() => setHealth(null));
+    refreshHealth();
     refreshHistory();
-  }, [refreshHistory]);
+  }, [refreshHealth, refreshHistory]);
 
   return (
     <div className="flex min-h-screen bg-[#060913] text-slate-100">
@@ -41,6 +56,8 @@ export function App() {
           {section === "dashboard" && (
             <DashboardPage
               health={health}
+              healthError={healthError}
+              onRetryHealth={refreshHealth}
               history={history}
               onNavigate={setSection}
               onOpenHookSub={setHookSubPage}
