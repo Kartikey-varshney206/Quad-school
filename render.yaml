@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: fraudshield-ai-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    plan: starter
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: MODEL_DEVICE
+        value: auto
+      - key: OCR_ENGINE
+        value: auto
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: NVIDIA_LLM_MODEL
+        value: meta/llama-3.1-70b-instruct
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: ELEVENLABS_AGENT_ID
+        sync: false

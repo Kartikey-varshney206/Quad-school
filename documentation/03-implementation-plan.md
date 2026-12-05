@@ -117,22 +117,22 @@ Instead of fragmented micro-steps, implementation is organized into **4 Broad Ph
 | 8 | Facial region extraction (MediaPipe) | Phase 2 | Implemented & verified (MediaPipe + Haar fallback) |
 | 9 | rPPG signal extraction (POS/CHROM) | Phase 2 | Implemented & verified (72 BPM synthetic pulse test) |
 | 10 | rPPG signal quality reporting | Phase 2 | Implemented & verified (`sufficient` vs `inconclusive`) |
-| 11 | Fake call analysis | Phase 3 | Not started |
-| 12 | SMS scam analysis | Phase 3 | Not started |
-| 13 | WhatsApp analysis | Phase 3 | Not started |
-| 14 | Website analysis (SSRF-safe) | Phase 3 | Not started |
-| 15 | Advertisement analysis | Phase 3 | Not started |
-| 16 | QR analysis (local decode, safe inspect) | Phase 3 | Not started |
-| 17 | Approach and Hook integration | Phase 3 | Not started |
-| 18 | Incident timeline | Phase 3 | Not started |
-| 19 | Explainable combined risk report | Phase 3 | Not started |
-| 20 | ElevenLabs agent retrieving & explaining backend results | Phase 4 | Not started |
+| 11 | Fake call analysis | Phase 3 | Implemented & verified (`test_scenario_b_fake_bank_call`) |
+| 12 | SMS scam analysis | Phase 3 | Implemented & verified (`test_scenario_c_whatsapp_and_sms_scams`) |
+| 13 | WhatsApp analysis | Phase 3 | Implemented & verified (`test_scenario_c_whatsapp_and_sms_scams`) |
+| 14 | Website analysis (SSRF-safe) | Phase 3 | Implemented & verified (`test_scenario_d_fake_website_and_ssrf_block`) |
+| 15 | Advertisement analysis | Phase 3 | Implemented & verified (`test_scenario_e_fake_advertisement_ocr`) |
+| 16 | QR analysis (local decode, safe inspect) | Phase 3 | Implemented & verified (`test_qr_upi_local_decode_without_execution`) |
+| 17 | Approach and Hook integration | Phase 3 | Implemented & verified (Approach Context Adapter -> HookGuard) |
+| 18 | Incident timeline | Phase 3 | Implemented & verified (`test_incident_manager_timeline_and_combined_report`; Supabase DB awaits keys) |
+| 19 | Explainable combined risk report | Phase 3 | Implemented & verified (`test_incident_manager_timeline_and_combined_report`) |
+| 20 | ElevenLabs agent retrieving & explaining backend results | Phase 4 | Implemented & verified (`/api/assistant/analyze`; live voice session awaits `ELEVENLABS_API_KEY` + `ELEVENLABS_AGENT_ID`) |
 
 ## Demonstration Scenarios Checklist (Section 18)
 
-- [ ] **Scenario A — Cloned Family Voice:** Synthetic speech + emotional pressure + financial intent (Phase 2)
-- [ ] **Scenario B — Fake Bank Call:** Call recording + bank impersonation + OTP intent (Phase 3)
-- [ ] **Scenario C — WhatsApp Scam:** Prize/fee scam text/screenshot + link + urgency + payment intent (Phase 3)
-- [ ] **Scenario D — Fake Website:** Impersonated bank/gov URL + SSRF-safe page inspection (Phase 3)
-- [ ] **Scenario E — Fake Advertisement:** Investment return screenshot OCR + fake brand + payment link (Phase 3)
-- [ ] **Scenario F — Deepfake Video:** Video classifier + facial landmarks + BioShield rPPG quality report (Phase 2)
+- [x] **Scenario A — Cloned Family Voice:** Synthetic speech (`AASIST`) + emotional pressure + financial intent (`test_audio_aasist_end_to_end`, `test_hook_analyze_text_end_to_end`)
+- [x] **Scenario B — Fake Bank Call:** Call recording + bank impersonation + OTP intent (`test_scenario_b_fake_bank_call`)
+- [x] **Scenario C — WhatsApp Scam:** Prize/fee scam text + shortener URL + urgency + payment intent (`test_scenario_c_whatsapp_and_sms_scams`)
+- [x] **Scenario D — Fake Website:** SSRF block + lookalike domain inspection (`test_scenario_d_fake_website_and_ssrf_block`)
+- [x] **Scenario E — Fake Advertisement:** Investment return screenshot OCR + fake brand/ROI + payment link (`test_scenario_e_fake_advertisement_ocr`)
+- [x] **Scenario F — Deepfake Video:** Video pipeline + BioShield rPPG quality & 72 BPM synthetic pulse test (`test_video_endpoint_handles_valid_mp4`, `test_bioshield_rppg_recovers_synthetic_pulse_and_flags_insufficient`; real human face clip recommended for final demo)
